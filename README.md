@@ -7,6 +7,7 @@
 本项目使用AI技术对清一投资号的知乎文章进行智能分析，自动提取投资概念、公司名称、人物等关键信息，并构建Obsidian知识图谱，方便学习和研究价值投资理念。
 
 **数据来源：** [清一投资号知乎主页](https://www.zhihu.com/people/qingyitouzihao/posts)
+
 **灵感来源：** [微信文章](https://mp.weixin.qq.com/s/UD2k4ZgkjC30lwXmdsZj5Q)
 
 > 本项目仅用于学习研究，如有侵权请联系删除。
@@ -16,12 +17,14 @@
 
 ### 使用知识图谱（推荐）
 
-1. **下载本项目**
+1. **下载本项目(560MB)**
 
-   ```bash
-   git clone [项目地址]
-   cd zhihu-qingyi
-   ```
+- 方式一：
+  ```bash
+  git clone https://github.com/gonggaotong/zhihu-qingyi.git
+  cd zhihu-qingyi
+  ```
+- 方式二：点击链接下载zip包：https://hk.gh-proxy.org/https://github.com/gonggaotong/zhihu-qingyi/archive/refs/heads/main.zip
 
 2. **安装Obsidian**
    下载地址：https://obsidian.md/
@@ -150,7 +153,7 @@ tags:
 
 ## 联系方式
 
-如果感觉此项目有价值，可以加我微信，我们一起完善，微信号：417990683
+如果感觉此项目有价值，可以加我微信，我们一起完善，微信号：417990683。
 
 ## 致谢
 
