@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>股票交易时间线</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2d3151;
+    --buy: #22c55e;
+    --buy-bg: rgba(34,197,94,0.12);
+    --sell: #ef4444;
+    --sell-bg: rgba(239,68,68,0.12);
+    --hold: #3b82f6;
+    --hold-bg: rgba(59,130,246,0.12);
+    --reduce: #f97316;
+    --reduce-bg: rgba(249,115,22,0.12);
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --accent: #6366f1;
+    --accent2: #818cf8;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%);
+    padding: 28px 40px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .header::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -20%;
+    width: 60%; height: 200%;
+    background: radial-gradient(ellipse, rgba(99,102,241,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+  .header h1 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.02em;
+  }
+  .header h1 span { color: var(--accent2); }
+  .header-meta {
+    font-size: 0.8rem;
+    color: #a5b4fc;
+    margin-top: 4px;
+  }
+  .stats-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .stat-item {
+    text-align: center;
+  }
+  .stat-num {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+  }
+  .stat-label {
+    font-size: 0.72rem;
+    color: #a5b4fc;
+    margin-top: 3px;
+    white-space: nowrap;
+  }
+  .stat-buy .stat-num { color: var(--buy); }
+  .stat-sell .stat-num { color: var(--sell); }
+
+  /* Layout */
+  .layout {
+    display: flex;
+    max-width: 1400px;
+    margin: 0 auto;
+    min-height: calc(100vh - 120px);
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 230px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 0;
+    position: sticky;
+    top: 0;
+    height: calc(100vh - 120px);
+    overflow-y: auto;
+  }
+  .sidebar-title {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    padding: 0 16px 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .company-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 9px 16px;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.875rem;
+    transition: all 0.15s;
+    text-align: left;
+    border-left: 3px solid transparent;
+  }
+  .company-btn:hover {
+    background: var(--surface2);
+    color: var(--text);
+    border-left-color: var(--border);
+  }
+  .company-btn.active {
+    background: rgba(99,102,241,0.12);
+    color: var(--accent2);
+    border-left-color: var(--accent);
+    font-weight: 600;
+  }
+  .company-btn .badge {
+    font-size: 0.7rem;
+    background: var(--surface2);
+    padding: 1px 7px;
+    border-radius: 10px;
+    color: var(--text-muted);
+  }
+  .company-btn.active .badge {
+    background: rgba(99,102,241,0.25);
+    color: var(--accent2);
+  }
+  .all-btn {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--text);
+    padding-bottom: 12px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Main */
+  .main {
+    flex: 1;
+    padding: 32px 40px;
+    overflow-y: auto;
+  }
+
+  /* Filter bar */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filter-btn {
+    padding: 6px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .filter-btn:hover { border-color: var(--accent); color: var(--text); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .filter-btn.f-buy.active { background: var(--buy); border-color: var(--buy); }
+  .filter-btn.f-sell.active { background: var(--sell); border-color: var(--sell); }
+  .filter-btn.f-hold.active { background: var(--hold); border-color: var(--hold); }
+  .filter-btn.f-reduce.active { background: var(--reduce); border-color: var(--reduce); }
+  .filter-btn.sort-btn.active { background: #334155; border-color: #64748b; color: var(--text); }
+  .filter-bar { align-items: center; }
+  .filter-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-right: 4px;
+  }
+
+  /* Company header in main */
+  .company-header {
+    margin-bottom: 24px;
+  }
+  .company-header h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #fff;
+  }
+  .company-header .sub {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* Timeline */
+  .timeline {
+    position: relative;
+    padding-left: 32px;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0; bottom: 0;
+    width: 2px;
+    background: linear-gradient(to bottom, var(--accent) 0%, var(--border) 100%);
+    border-radius: 2px;
+  }
+
+  /* Year separator */
+  .year-sep {
+    position: relative;
+    margin: 32px 0 20px -32px;
+    padding-left: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .year-sep::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px rgba(99,102,241,0.2);
+    top: 50%;
+    transform: translateY(-50%) translateX(-5px);
+  }
+  .year-sep span {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--accent2);
+    background: var(--bg);
+    padding: 2px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    letter-spacing: 0.05em;
+  }
+  .year-sep hr {
+    flex: 1;
+    border: none;
+    border-top: 1px dashed var(--border);
+  }
+
+  /* Month separator */
+  .month-sep {
+    position: relative;
+    margin: 20px 0 12px -32px;
+    padding-left: 32px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .month-sep::before {
+    content: '';
+    position: absolute;
+    left: -3px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    border: 2px solid var(--surface);
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .month-sep span {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: var(--bg);
+    padding: 1px 8px;
+  }
+  .month-sep hr {
+    flex: 1;
+    border: none;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Event card */
+  .event-card {
+    position: relative;
+    margin-bottom: 14px;
+    margin-left: 0;
+    animation: fadeIn 0.25s ease forwards;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .event-card::before {
+    content: '';
+    position: absolute;
+    left: -36px;
+    top: 16px;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--surface);
+    background: var(--text-muted);
+  }
+  .event-card.buy::before { background: var(--buy); }
+  .event-card.sell::before { background: var(--sell); }
+  .event-card.hold::before { background: var(--hold); }
+  .event-card.reduce::before { background: var(--reduce); }
+
+  .card-inner {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    transition: all 0.2s;
+  }
+  .card-inner:hover {
+    border-color: var(--accent);
+    background: var(--surface2);
+    transform: translateX(2px);
+  }
+  .event-card.buy .card-inner { border-left: 3px solid var(--buy); }
+  .event-card.sell .card-inner { border-left: 3px solid var(--sell); }
+  .event-card.hold .card-inner { border-left: 3px solid var(--hold); }
+  .event-card.reduce .card-inner { border-left: 3px solid var(--reduce); }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .card-date {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    min-width: 80px;
+  }
+  .action-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 12px;
+    letter-spacing: 0.03em;
+  }
+  .action-buy { background: var(--buy-bg); color: var(--buy); border: 1px solid rgba(34,197,94,0.3); }
+  .action-sell { background: var(--sell-bg); color: var(--sell); border: 1px solid rgba(239,68,68,0.3); }
+  .action-hold { background: var(--hold-bg); color: var(--hold); border: 1px solid rgba(59,130,246,0.3); }
+  .action-reduce { background: var(--reduce-bg); color: var(--reduce); border: 1px solid rgba(249,115,22,0.3); }
+
+  .company-tag {
+    font-size: 0.72rem;
+    color: var(--accent2);
+    background: rgba(99,102,241,0.1);
+    border: 1px solid rgba(99,102,241,0.2);
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .price-tag {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .qty-tag {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .card-desc {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-top: 4px;
+  }
+  .card-article {
+    margin-top: 8px;
+    font-size: 0.72rem;
+    color: #6366f1;
+    opacity: 0.7;
+  }
+
+  /* All view - grouped by company */
+  .all-company-section {
+    margin-bottom: 40px;
+  }
+  .all-company-section h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .all-company-section h3 .cnt {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    background: var(--surface2);
+    padding: 1px 7px;
+    border-radius: 8px;
+  }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+    font-size: 0.75rem;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <h1>股票 <span>交易时间线</span></h1>
+      <div class="header-meta">统计期间：2025-01-01 至 2026-04-09 &nbsp;·&nbsp; 生成时间：2026-04-09</div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-item">
+        <div class="stat-num">95</div>
+        <div class="stat-label">总交易笔数</div>
+      </div>
+      <div class="stat-item stat-buy">
+        <div class="stat-num">44</div>
+        <div class="stat-label">买入</div>
+      </div>
+      <div class="stat-item stat-sell">
+        <div class="stat-num">44</div>
+        <div class="stat-label">卖出</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">6</div>
+        <div class="stat-label">增持</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">28</div>
+        <div class="stat-label">涉及公司</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-title">公司列表</div>
+    <button class="company-btn all-btn active" onclick="selectCompany('all')">
+      <span>全部公司</span>
+      <span class="badge">95</span>
+    </button>
+    <div id="companyList"></div>
+  </div>
+
+  <div class="main" id="main">
+    <!-- Content rendered by JS -->
+  </div>
+</div>
+
+<script>
+const TRADES = [
+  // 燕京啤酒
+  { date: "2025-01-19", company: "燕京啤酒", action: "卖出", price: "最高11.90元", qty: "24万股", desc: "燕京啤酒涨幅较高，获利卖出，资金用于切换其他啤酒持仓", article: "129篇.啤酒切换——买跌不买涨，卖涨不..." },
+  { date: "2025-02-11", company: "燕京啤酒", action: "买入", price: "11.03元", qty: "20多万股", desc: "燕京股价快跌破11元，作者挂单买入", article: "131篇.跌破11元买燕京，差价两元换珠..." },
+  { date: "2025-02-13", company: "燕京啤酒", action: "买入", price: "6.81元", qty: "", desc: "燕京啤酒股价破位下跌，作者看空不做空逢低补仓", article: "97篇.借燕京看粉转黑有多快..." },
+  { date: "2025-02-13", company: "燕京啤酒", action: "卖出", price: "11.49元", qty: "20多万股", desc: "燕京股价冲高，作者卖出换入珠江啤酒", article: "131篇.跌破11元买燕京，差价两元换珠..." },
+  { date: "2025-02-13", company: "燕京啤酒", action: "卖出", price: "最高11.49元", qty: "28万股", desc: "燕京啤酒快速上涨，作者获利兑现差价收益", article: "132篇.盈亏数百万都是假的，啤酒切换才..." },
+  { date: "2025-02-17", company: "燕京啤酒", action: "买入", price: "11.03元、11.05元、11.07元", qty: "合计60万股，分三笔", desc: "燕京啤酒股价处于11元区间时买入", article: "133篇.燕京跌了又涨，我没买也没卖..." },
+  { date: "2025-03-17", company: "燕京啤酒", action: "卖出", price: "11.78元", qty: "9万股", desc: "恪守此前获利就走的承诺，卖出低位买入的仓位", article: "135篇.主升浪快来了，但我不贪心..." },
+  { date: "2025-04-17", company: "燕京啤酒", action: "卖出", price: "13元左右", qty: "60万股", desc: "为换仓盈利能力更强的标的进行卖出操作", article: "142篇.燕京换其他，新持仓冠农..." },
+  { date: "2025-05-12", company: "燕京啤酒", action: "卖出", price: "13.38～13.39元", qty: "几十万股", desc: "计划做T卖出持仓，后续观望是否买回", article: "147篇.啤酒还不是曲终人散的时候..." },
+  { date: "2025-05-15", company: "燕京啤酒", action: "卖出", price: "12.95～12.96元", qty: "38万股", desc: "卖出燕京啤酒，计划换入惠泉啤酒", article: "151篇.燕京啤酒换惠泉啤酒..." },
+  { date: "2025-06-09", company: "燕京啤酒", action: "卖出", price: "14.34～14.35元", qty: "一部分", desc: "燕京啤酒创历史新高，作者对该卖出价格非常满意", article: "155篇.啤酒现在是【持仓】的时候..." },
+  { date: "2025-06-12", company: "燕京啤酒", action: "卖出", price: "接近14元", qty: "", desc: "卖出燕京啤酒换入惠泉啤酒", article: "156篇.惠泉连续大涨，后续如何应对？..." },
+  { date: "2025-07-22", company: "燕京啤酒", action: "卖出", price: "13.20元", qty: "10万股", desc: "卖出股票用于偿还融资", article: "168篇.卖出10万股燕京还融资..." },
+  { date: "2025-08-06", company: "燕京啤酒", action: "卖出", price: "12.90元", qty: "30万股", desc: "做差价，不想放弃啤酒股持仓", article: "172篇.主账户燕京首次跌破千万股..." },
+  { date: "2025-08-07", company: "燕京啤酒", action: "卖出", price: "12.91～12.93元", qty: "120万股", desc: "调仓换股，卖出燕京啤酒换入珠江啤酒", article: "173篇.赖皮在珠江就是不走..." },
+  { date: "2025-09-01", company: "燕京啤酒", action: "卖出", price: "最高13.17元", qty: "约100万股", desc: "庆祝账户创新高及明晓打进世运会半决赛的双喜临门", article: "174篇.珠江再次突破千万级持仓..." },
+  { date: "2025-09-15", company: "燕京啤酒", action: "买入", price: "最低11.75元", qty: "50万股", desc: "补充此前卖出的燕京啤酒仓位，通过低买高卖赚取价差", article: "183篇.抢钱游戏，傻人有傻福..." },
+  { date: "2025-09-18", company: "燕京啤酒", action: "卖出", price: "阶段高点", qty: "未披露", desc: "进行高抛低吸操作", article: "179篇.燕京股东增多，人气逐步激活..." },
+  { date: "2025-09-18", company: "燕京啤酒", action: "买入", price: "12元左右", qty: "几十万股", desc: "认为12元是燕京啤酒底部价位", article: "179篇.燕京股东增多，人气逐步激活..." },
+  { date: "2025-11-12", company: "燕京啤酒", action: "卖出", price: "12.75元", qty: "90万股", desc: "为赚取3.14元差价进行换股操作", article: "215篇.差价3.14元卖出燕京买入珠江..." },
+  { date: "2026-01-08", company: "燕京啤酒", action: "买入", price: "12.00元", qty: "", desc: "此前12.75元卖出的燕京下跌7毛，以12元价格买入", article: "217篇.相比上次，原价卖出珠江..." },
+  { date: "2026-01-12", company: "燕京啤酒", action: "买入", price: "", qty: "", desc: "卖出惠泉啤酒所得资金用于补仓燕京啤酒", article: "218篇.今天的燕京总算涨了..." },
+  { date: "2026-02-02", company: "燕京啤酒", action: "卖出", price: "12.52元", qty: "20万股", desc: "计划换入9.6元的珠江啤酒，认为换股不亏", article: "225篇.燕京的猜想..." },
+
+  // 珠江啤酒
+  { date: "2025-01-09", company: "珠江啤酒", action: "卖出", price: "高位区间", qty: "几乎清仓4M+持仓", desc: "作者开展珠江投资反省操作，高位获利了结", article: "92篇.珠江投资的反省总结..." },
+  { date: "2025-01-09", company: "珠江啤酒", action: "买入", price: "接近9.3元", qty: "", desc: "判断9.3元为调整底部，逢低布局", article: "92篇.珠江投资的反省总结..." },
+  { date: "2025-01-22", company: "珠江啤酒", action: "买入", price: "8.94元", qty: "10万股", desc: "补回此前卖出燕京啤酒的头寸，践行买跌策略", article: "129篇.啤酒切换——买跌不买涨..." },
+  { date: "2025-02-13", company: "珠江啤酒", action: "买入", price: "", qty: "与卖出的燕京等同", desc: "燕京与珠江有两元多差价，作者认为换股值得", article: "131篇.跌破11元买燕京，差价两元换珠..." },
+  { date: "2025-03-31", company: "珠江啤酒", action: "卖出", price: "10.33～10.39元", qty: "一百多万股", desc: "珠江价格上涨，价差划算，置换为惠泉啤酒", article: "139篇.养老账户啤酒股只有惠泉了..." },
+  { date: "2025-05-07", company: "珠江啤酒", action: "卖出", price: "10.82元左右", qty: "14万股", desc: "早盘操作卖出", article: "150篇.五年以来业绩最佳，惠泉啤酒稳步..." },
+  { date: "2025-06-09", company: "珠江啤酒", action: "卖出", price: "11.80元以上", qty: "一点", desc: "作者对该卖出价格非常满意", article: "155篇.啤酒现在是【持仓】的时候..." },
+  { date: "2025-06-12", company: "珠江啤酒", action: "卖出", price: "与惠泉差价约0.6元", qty: "", desc: "卖出珠江啤酒换入惠泉啤酒", article: "156篇.惠泉连续大涨，后续如何应对？..." },
+  { date: "2025-06-20", company: "珠江啤酒", action: "卖出", price: "约11.40-11.42元", qty: "10万股", desc: "错过11.80元高点，趁有托盘卖出", article: "159篇.差价6毛，惠泉值得拥有..." },
+  { date: "2025-08-06", company: "珠江啤酒", action: "买入", price: "10.38元", qty: "30万股", desc: "不愿下车啤酒股，进行差价交易", article: "172篇.主账户燕京首次跌破千万股..." },
+  { date: "2025-08-07", company: "珠江啤酒", action: "买入", price: "10.43～10.45元", qty: "120万股", desc: "调仓换股，用卖出燕京啤酒的资金买入", article: "173篇.赖皮在珠江就是不走..." },
+  { date: "2025-09-01", company: "珠江啤酒", action: "买入", price: "", qty: "100万股", desc: "同步操作，巩固自身十大股东的持仓位置", article: "174篇.珠江再次突破千万级持仓..." },
+  { date: "2025-09-18", company: "珠江啤酒", action: "增持", price: "10元", qty: "未披露", desc: "认为10元是底部，用卖出燕京的资金补仓", article: "179篇.燕京股东增多，人气逐步激活..." },
+  { date: "2025-11-12", company: "珠江啤酒", action: "买入", price: "9.61元", qty: "106万股", desc: "为赚取3.14元差价进行换股操作", article: "215篇.差价3.14元卖出燕京买入珠江..." },
+  { date: "2026-01-08", company: "珠江啤酒", action: "卖出", price: "9.58～9.60元", qty: "一点", desc: "按上次买入价格卖出所持珠江，相当于做T", article: "217篇.相比上次，原价卖出珠江..." },
+  { date: "2026-01-12", company: "珠江啤酒", action: "买入", price: "", qty: "", desc: "卖出惠泉啤酒所得资金用于补仓珠江啤酒", article: "218篇.今天的燕京总算涨了..." },
+
+  // 惠泉啤酒
+  { date: "2025-02-14", company: "惠泉啤酒", action: "买入", price: "最低10.39元", qty: "", desc: "燕京啤酒下跌带跌啤酒股，惠泉价格更低，作者切换仓位", article: "132篇.盈亏数百万都是假的，啤酒切换才..." },
+  { date: "2025-02-27", company: "惠泉啤酒", action: "买入", price: "约7.73元", qty: "补仓后仓位达2.2M", desc: "作者未补到去年三季度仓位，不计较震荡逐步恢复原有仓位", article: "99篇.避免涨停动作，消极以待..." },
+  { date: "2025-03-17", company: "惠泉啤酒", action: "买入", price: "10.65元", qty: "", desc: "使用卖出燕京啤酒的资金补仓惠泉啤酒", article: "135篇.主升浪快来了，但我不贪心..." },
+  { date: "2025-03-31", company: "惠泉啤酒", action: "买入", price: "11.02～11.03元", qty: "30多万股", desc: "两股价差小于1元，换仓划算", article: "139篇.养老账户啤酒股只有惠泉了..." },
+  { date: "2025-05-07", company: "惠泉啤酒", action: "买入", price: "11.32元", qty: "14万股", desc: "惠泉啤酒五年以来业绩最佳，稳步增仓", article: "150篇.五年以来业绩最佳，惠泉啤酒稳步..." },
+  { date: "2025-05-12", company: "惠泉啤酒", action: "买入", price: "11.22元", qty: "30多万股", desc: "看好啤酒行情，代替买回燕京做T", article: "147篇.啤酒还不是曲终人散的时候..." },
+  { date: "2025-05-15", company: "惠泉啤酒", action: "买入", price: "11.55～11.56元", qty: "41万多股", desc: "卖出燕京啤酒后换入惠泉啤酒", article: "151篇.燕京啤酒换惠泉啤酒..." },
+  { date: "2025-06-12", company: "惠泉啤酒", action: "增持", price: "12元前后", qty: "历史新高仓位，已为第二大股东", desc: "卖出燕京、珠江啤酒换入惠泉，持续加仓", article: "156篇.惠泉连续大涨，后续如何应对？..." },
+  { date: "2025-06-20", company: "惠泉啤酒", action: "买入", price: "12.02元、12.03元", qty: "11万股", desc: "认为惠泉差价6毛，具备投资价值值得拥有", article: "159篇.差价6毛，惠泉值得拥有..." },
+  { date: "2025-12-02", company: "惠泉啤酒", action: "卖出", price: "涨停价", qty: "300万股", desc: "惠泉啤酒涨停，作者需偿还融资头寸，因此卖出股份", article: "205篇.惠泉涨停卖出300万股..." },
+  { date: "2025-12-10", company: "惠泉啤酒", action: "卖出", price: "比涨停价低几分钱", qty: "80万股", desc: "预判惠泉啤酒当日冲高回落，提前挂单卖出", article: "212篇.惠泉主力已经成功撤退了..." },
+  { date: "2025-12-11", company: "惠泉啤酒", action: "买入", price: "最低12.34元", qty: "几十万股", desc: "做T，买入价比2天前卖价低1元多", article: "207篇.买回几十万股惠泉..." },
+  { date: "2026-01-12", company: "惠泉啤酒", action: "卖出", price: "15元左右", qty: "600多万股", desc: "卖出后所得资金用于换仓燕京、珠江啤酒", article: "218篇.今天的燕京总算涨了..." },
+  { date: "2026-01-12", company: "惠泉啤酒", action: "增持", price: "11元左右", qty: "略多于此前卖出持股数", desc: "与15元卖出价有3元多差价因此补回", article: "218篇.今天的燕京总算涨了..." },
+
+  // 白银有色
+  { date: "2025-10-13", company: "白银有色", action: "卖出", price: "5.37元（部分成交）", qty: "合计一百多万股", desc: "认为白银有色涨不动卖出，后续发现是主力洗盘，筹码被骗", article: "191篇.今天上了白银主力的当..." },
+  { date: "2025-10-14", company: "白银有色", action: "卖出", price: "", qty: "几十万股", desc: "当日白银有色涨停，作者逢高卖出部分持仓", article: "193篇.有色也能涨十倍？..." },
+  { date: "2025-10-28", company: "白银有色", action: "卖出", price: "涨停价附近", qty: "", desc: "卖出涨停的白银有色，资金用于置换买入铜陵有色", article: "203篇.涨停的白银换跌停的铜陵..." },
+  { date: "2026-01-22", company: "白银有色", action: "卖出", price: "未提及", qty: "1个账户的全部持仓", desc: "白银连续第三个涨停，作者忍不住清仓", article: "228篇.白银第四个涨停，铜业第一个涨停..." },
+
+  // 冠农股份
+  { date: "2025-07-10", company: "冠农股份", action: "买入", price: "7.65元", qty: "成交18.89万股", desc: "账上有闲钱不想空置，只想持有拿股息，没想赚快钱", article: "162篇.只想拿股息，没想赚快钱..." },
+  { date: "2025-08-04", company: "冠农股份", action: "买入", price: "", qty: "", desc: "看好低位标的，越跌越买，不畏惧短期浮亏", article: "166篇.什么是匮乏之心？什么是富足之心..." },
+  { date: "2025-10-20", company: "冠农股份", action: "买入", price: "8元左右", qty: "一点", desc: "冠农最近四周缩量下跌，作者判断为假跌，乘机买入", article: "188篇.冠农的技术图形与走势..." },
+
+  // 金钼股份
+  { date: "2025-07-24", company: "金钼股份", action: "卖出", price: "13.08元", qty: "一百多万股", desc: "金钼股份涨停，获利超30%，拟更换未上涨的高息个股", article: "169篇.金钼股份涨停卖出..." },
+  { date: "2025-07-24", company: "金钼股份", action: "卖出", price: "13.08元", qty: "两个主账户持仓", desc: "判断标的出现天量天价信号，后续上涨乏力，看多不做多", article: "170篇.金钼股份继续涨，但我看多不做多..." },
+  { date: "2025-08-21", company: "金钼股份", action: "卖出", price: "13.08元", qty: "近200万股", desc: "股价拉涨30%，作者不贪心选择获利了结", article: "171篇.慢牛行情，长期持股才是制胜之道..." },
+
+  // 中粮糖业
+  { date: "2025-08-12", company: "中粮糖业", action: "卖出", price: "涨停价", qty: "退出前十大股东量", desc: "遵循自身涨停就卖的交易原则，涨停当日卖出", article: "175篇.中粮糖业涨停，卖出退出十大..." },
+  { date: "2025-09-04", company: "中粮糖业", action: "增持", price: "低于10元", qty: "持仓高于半年报十大股东量", desc: "看好中粮糖业，近两月只买不卖，跌破10元时继续增持", article: "175篇.中粮糖业涨停，卖出退出十大..." },
+  { date: "2025-09-08", company: "中粮糖业", action: "卖出", price: "涨停价及上涨中满意价位", qty: "已卖出一百多万股", desc: "中粮糖业涨幅达40%，卖出偿还融资，只赚本金部分的收益", article: "176篇.只拿本分的本金仓位..." },
+
+  // 铜陵有色
+  { date: "2025-10-28", company: "铜陵有色", action: "买入", price: "比跌停价多一两分", qty: "一百多万股", desc: "账户当日出现大额亏损，低位抄底跌停附近的铜陵有色", article: "203篇.涨停的白银换跌停的铜陵..." },
+  { date: "2025-12-01", company: "铜陵有色", action: "买入", price: "", qty: "130多万股", desc: "铜陵有色跌停，作者逆市买入，看好铜未来上涨趋势", article: "204篇.大跌和大涨，都是骗人的..." },
+  { date: "2026-02-03", company: "铜陵有色", action: "买入", price: "低于7元", qty: "此前9.19元卖出的全部头寸", desc: "铜陵有色跌破7元，补回之前高位卖出的头寸", article: "239篇.买回铜陵有色，意外当日涨停..." },
+
+  // 万华化学
+  { date: "2026-03-09", company: "万华化学", action: "减持", price: "90.96元", qty: "一部分", desc: "换仓操作，认为与格力的价差划算", article: "242篇.万华换格力..." },
+  { date: "2026-03-16", company: "万华化学", action: "买入", price: "79.30元", qty: "一点", desc: "不知万华化学为何下跌，进行补仓", article: "254篇.不知为什么跌，补仓万华化学..." },
+  { date: "2026-03-31", company: "万华化学", action: "卖出", price: "93元", qty: "20多万股", desc: "万华化学涨至93元，认为已赚够，不贪心", article: "254篇.不知为什么跌，补仓万华化学..." },
+
+  // 华菱钢铁
+  { date: "2025-03-13", company: "华菱钢铁", action: "增持", price: "三元多（跌破4元）", qty: "几十万股", desc: "认为华菱优质低价，看好钢铁行业及造船景气周期，计划长期持有", article: "134篇.重仓华菱钢铁的原因..." },
+  { date: "2025-08-21", company: "华菱钢铁", action: "卖出", price: "约6元", qty: "一百多万股", desc: "股价冲高至6元，作者逢高获利卖出", article: "171篇.慢牛行情，长期持股才是制胜之道..." },
+
+  // 燕京（同名但可能是另一记录批次）
+  { date: "2025-04-14", company: "燕京", action: "卖出", price: "13元左右", qty: "60多万股", desc: "美国涨税或引发金融危机，燕京逆势上涨，拟换入高息股", article: "141篇.对美国涨税的应对与分析..." },
+  { date: "2026-03-03", company: "燕京", action: "卖出", price: "13.40～13.49元", qty: "数十万股", desc: "卖出此前融资买入的燕京，偿还融资避免贪心", article: "249篇.非融资买啤酒，是名融资买啤酒..." },
+
+  // 冠农
+  { date: "2025-04-17", company: "冠农", action: "买入", price: "当日跌9%价位", qty: "60万股", desc: "标的盈利能力优于燕京啤酒，股价下跌后建仓", article: "142篇.燕京换其他，新持仓冠农..." },
+  { date: "2025-09-01", company: "冠农", action: "买入", price: "7.93元", qty: "20万股", desc: "早间买入，当日下午涨近4个点，收益可观", article: "174篇.珠江再次突破千万级持仓..." },
+
+  // 铜陵
+  { date: "2026-02-03", company: "铜陵", action: "增持", price: "", qty: "200多万股", desc: "作者持仓有色金属板块，补仓的铜陵今日涨停", article: "227篇.昨天补仓的铜陵今天涨停..." },
+  { date: "2026-02-12", company: "铜陵", action: "卖出", price: "", qty: "百万股", desc: "市场行情火热，账户收益创新高，调整持仓", article: "233篇.卖百万股铜陵，买入百万股中建..." },
+
+  // 重庆啤酒
+  { date: "2025-01-22", company: "重庆啤酒", action: "买入", price: "53.89元", qty: "1万股", desc: "进行啤酒持仓切换，践行买跌不买涨的交易策略", article: "129篇.啤酒切换——买跌不买涨..." },
+
+  // 中国建筑
+  { date: "2025-04-07", company: "中国建筑", action: "买入", price: "", qty: "", desc: "美股大跌，港股、A股跟跌，作者选择买入中国建筑", article: "140篇.美股大跌，买中国建筑..." },
+
+  // 中粮
+  { date: "2025-08-04", company: "中粮", action: "买入", price: "", qty: "", desc: "看好低位标的，越跌越买，不畏惧短期浮亏", article: "166篇.什么是匮乏之心？什么是富足之心..." },
+
+  // 中国人民保险集团
+  { date: "2025-09-15", company: "中国人民保险集团", action: "卖出", price: "7.18元/股", qty: "少量", desc: "进行投资操作调整，践行投资认错理念，此前持仓曾浮亏", article: "182篇.投资就是认错的艺术和技术..." },
+
+  // 江西铜业
+  { date: "2025-10-13", company: "江西铜业", action: "卖出", price: "", qty: "持仓不多", desc: "江西铜业涨停，作者感到不安", article: "186篇.用涨了的矿，换低位的矿..." },
+
+  // 中国中铁
+  { date: "2025-10-16", company: "中国中铁", action: "买入", price: "", qty: "几百万股", desc: "中国中铁尚未上涨，作者用涨了五倍的有色股票置换买入", article: "187篇.在绝望的时候进场..." },
+
+  // 西部水泥
+  { date: "2025-11-20", company: "西部水泥", action: "卖出", price: "", qty: "", desc: "进行换股操作，拟将西部水泥换为中冶", article: "199篇.白银又涨停，西部换中冶..." },
+
+  // 中国中冶
+  { date: "2025-12-09", company: "中国中冶", action: "买入", price: "1.88港元", qty: "600多万股", desc: "中国中冶传出售核心矿股价跌21%，作者认为其卖资产获600亿", article: "214篇.中国中冶下跌21%，买入600..." },
+
+  // 铜业相关
+  { date: "2026-01-22", company: "铜业（未披露）", action: "买入", price: "未提及", qty: "200多万股", desc: "清仓白银后换仓买入", article: "228篇.白银第四个涨停，铜业第一个涨停..." },
+  { date: "2026-01-30", company: "白银相关标的", action: "卖出", price: "", qty: "", desc: "换仓布局铜业，看好有色板块未来需求大增", article: "224篇.坚持有色不减仓，卖出白银换铜业..." },
+  { date: "2026-01-30", company: "铜业相关标的", action: "买入", price: "", qty: "", desc: "卖出白银换仓，看好有色板块未来需求大增", article: "224篇.坚持有色不减仓，卖出白银换铜业..." },
+
+  // 中建
+  { date: "2026-02-12", company: "中建", action: "买入", price: "", qty: "百万股", desc: "市场行情火热，账户收益创新高，调整持仓", article: "233篇.卖百万股铜陵，买入百万股中建..." },
+
+  // 格力电器
+  { date: "2026-03-09", company: "格力电器", action: "买入", price: "37.61元", qty: "部分，2026年累计数十万股", desc: "认为格力估值较低，承接张磊抛出的筹码", article: "242篇.万华换格力..." },
+
+  // 惠泉（简称）
+  { date: "2026-03-03", company: "惠泉", action: "买入", price: "11.80+元", qty: "数十万股", desc: "惠泉股价下跌，认为11元多的价格风险较低", article: "249篇.非融资买啤酒，是名融资买啤酒..." },
+
+  // 未披露名称的上市公司
+  { date: "2025-08-04", company: "未披露名称的上市公司", action: "买入", price: "", qty: "几十万股", desc: "拟长期持有，计划买入后持有十年不动", article: "166篇.什么是匮乏之心？什么是富足之心..." },
+];
+
+// Sort all by date
+TRADES.sort((a, b) => a.date.localeCompare(b.date));
+
+// Build company stats
+const companyMap = {};
+TRADES.forEach(t => {
+  if (!companyMap[t.company]) companyMap[t.company] = [];
+  companyMap[t.company].push(t);
+});
+const companies = Object.keys(companyMap).sort((a, b) => companyMap[b].length - companyMap[a].length);
+
+let currentCompany = 'all';
+let activeFilter = 'all';
+let sortOrder = 'asc'; // 'asc' | 'desc'
+
+function actionClass(action) {
+  if (action === '买入') return 'buy';
+  if (action === '卖出') return 'sell';
+  if (action === '增持') return 'hold';
+  if (action === '减持') return 'reduce';
+  return 'buy';
+}
+
+function actionTagClass(action) {
+  if (action === '买入') return 'action-buy';
+  if (action === '卖出') return 'action-sell';
+  if (action === '增持') return 'action-hold';
+  if (action === '减持') return 'action-reduce';
+  return 'action-buy';
+}
+
+function renderCard(trade, showCompany) {
+  const cls = actionClass(trade.action);
+  const tagCls = actionTagClass(trade.action);
+  const priceHtml = trade.price ? `<span class="price-tag">${trade.price}</span>` : '';
+  const qtyHtml = trade.qty ? `<span class="qty-tag">${trade.qty}</span>` : '';
+  const companyHtml = showCompany ? `<span class="company-tag">${trade.company}</span>` : '';
+  return `
+    <div class="event-card ${cls}">
+      <div class="card-inner">
+        <div class="card-top">
+          <span class="card-date">${trade.date}</span>
+          <span class="action-tag ${tagCls}">${trade.action}</span>
+          ${companyHtml}
+          ${priceHtml}
+          ${qtyHtml}
+        </div>
+        <div class="card-desc">${trade.desc}</div>
+        <div class="card-article">${trade.article}</div>
+      </div>
+    </div>`;
+}
+
+function renderTimeline(trades, showCompany) {
+  if (!trades.length) return '<div class="empty">没有符合条件的交易记录</div>';
+
+  let html = '<div class="timeline">';
+  let lastYear = '', lastMonth = '';
+
+  trades.forEach(t => {
+    const year = t.date.substring(0, 4);
+    const month = t.date.substring(0, 7);
+
+    if (year !== lastYear) {
+      html += `<div class="year-sep"><span>${year}年</span><hr></div>`;
+      lastYear = year;
+      lastMonth = '';
+    }
+    if (month !== lastMonth) {
+      const m = parseInt(t.date.substring(5, 7));
+      html += `<div class="month-sep"><span>${m}月</span><hr></div>`;
+      lastMonth = month;
+    }
+    html += renderCard(t, showCompany);
+  });
+  html += '</div>';
+  return html;
+}
+
+function getFilteredTrades(company, filter) {
+  let trades = (company === 'all' ? TRADES : companyMap[company] || []).slice();
+  if (filter !== 'all') {
+    const actionMap = { buy: '买入', sell: '卖出', hold: '增持', reduce: '减持' };
+    trades = trades.filter(t => t.action === actionMap[filter]);
+  }
+  if (sortOrder === 'desc') trades.reverse();
+  return trades;
+}
+
+function render() {
+  const main = document.getElementById('main');
+  const filtered = getFilteredTrades(currentCompany, activeFilter);
+
+  let companyHeaderHtml = '';
+  if (currentCompany === 'all') {
+    companyHeaderHtml = `
+      <div class="company-header">
+        <h2>全部公司交易时间线</h2>
+        <div class="sub">共 ${filtered.length} 笔交易，按时间排列</div>
+      </div>`;
+  } else {
+    const trades = companyMap[currentCompany] || [];
+    companyHeaderHtml = `
+      <div class="company-header">
+        <h2>${currentCompany}</h2>
+        <div class="sub">共 ${trades.length} 笔交易</div>
+      </div>`;
+  }
+
+  const filterBar = `
+    <div class="filter-bar">
+      <span class="filter-label">筛选：</span>
+      <button class="filter-btn ${activeFilter==='all'?'active':''}" onclick="setFilter('all')">全部</button>
+      <button class="filter-btn f-buy ${activeFilter==='buy'?'active':''}" onclick="setFilter('buy')">买入</button>
+      <button class="filter-btn f-sell ${activeFilter==='sell'?'active':''}" onclick="setFilter('sell')">卖出</button>
+      <button class="filter-btn f-hold ${activeFilter==='hold'?'active':''}" onclick="setFilter('hold')">增持</button>
+      <button class="filter-btn f-reduce ${activeFilter==='reduce'?'active':''}" onclick="setFilter('reduce')">减持</button>
+      <span style="margin-left:auto;display:flex;gap:6px;align-items:center">
+        <span class="filter-label">排序：</span>
+        <button class="filter-btn sort-btn ${sortOrder==='asc'?'active':''}" onclick="setSort('asc')" title="时间正序">↑ 正序</button>
+        <button class="filter-btn sort-btn ${sortOrder==='desc'?'active':''}" onclick="setSort('desc')" title="时间倒序">↓ 倒序</button>
+      </span>
+    </div>`;
+
+  const legend = `
+    <div class="legend">
+      <span style="color:#94a3b8;font-size:0.72rem;margin-right:4px">图例</span>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--buy)"></div><span style="font-size:0.75rem;color:#94a3b8">买入</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--sell)"></div><span style="font-size:0.75rem;color:#94a3b8">卖出</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--hold)"></div><span style="font-size:0.75rem;color:#94a3b8">增持</span></div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--reduce)"></div><span style="font-size:0.75rem;color:#94a3b8">减持</span></div>
+    </div>`;
+
+  const timelineHtml = renderTimeline(filtered, currentCompany === 'all');
+
+  main.innerHTML = companyHeaderHtml + filterBar + legend + timelineHtml;
+}
+
+function selectCompany(company) {
+  currentCompany = company;
+  activeFilter = 'all';
+  document.querySelectorAll('.company-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-company="${company}"]`)?.classList.add('active');
+  render();
+}
+
+function setFilter(f) {
+  activeFilter = f;
+  render();
+}
+
+function setSort(order) {
+  sortOrder = order;
+  render();
+}
+
+// Build sidebar
+function buildSidebar() {
+  const list = document.getElementById('companyList');
+
+  // All button
+  document.querySelector('.all-btn').setAttribute('data-company', 'all');
+
+  companies.forEach(name => {
+    const count = companyMap[name].length;
+    const btn = document.createElement('button');
+    btn.className = 'company-btn';
+    btn.setAttribute('data-company', name);
+    btn.innerHTML = `<span>${name}</span><span class="badge">${count}</span>`;
+    btn.onclick = () => {
+      document.querySelectorAll('.company-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectCompany(name);
+    };
+    list.appendChild(btn);
+  });
+
+  document.querySelector('.all-btn').onclick = () => {
+    document.querySelectorAll('.company-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.all-btn').classList.add('active');
+    selectCompany('all');
+  };
+}
+
+buildSidebar();
+render();
+</script>
+</body>
+</html>
